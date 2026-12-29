@@ -1,4 +1,4 @@
-# 🛡️ SentinelX — AI-Assisted SOC Investigation Platform
+# 🛡️ SentinelX — Self-Hosted SOC Detection Lab
 
 > A self-hosted Security Operations Center (SOC) lab built for hands-on threat detection, investigation, and incident response — demonstrating real-world analyst skills across attack simulation, SIEM tuning, detection engineering, and formal incident reporting.
 ![Wazuh](https://img.shields.io/badge/Wazuh-SIEM-blue?style=flat-square)
