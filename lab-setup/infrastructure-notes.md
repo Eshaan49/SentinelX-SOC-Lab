@@ -99,8 +99,11 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit" /
 auditpol /set /subcategory:"Logon" /success:enable /failure:enable
 auditpol /set /subcategory:"Logoff" /success:enable
 
-# Enable Account Management (Event IDs 4720, 4722, 4738, 4732)
+# Enable Account Management (Event IDs 4720, 4722, 4738)
 auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable
+
+# Group membership changes (Event ID 4732) are a separate subcategory
+auditpol /set /subcategory:"Security Group Management" /success:enable /failure:enable
 ```
 
 ---
