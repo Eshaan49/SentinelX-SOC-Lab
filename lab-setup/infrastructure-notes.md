@@ -84,6 +84,18 @@ This is a known rough edge with the vulnerability scanner on this OVA — does n
 
 ---
 
+### 5. Indexer Too Slow to Start on an 8GB Laptop
+**Problem:** The indexer timed out after 5 minutes. `vmstat` showed the VM spending about 80% of its time waiting for the disk.
+
+**Workaround:** Detection only needs the manager. Stop the rest and read alerts from the log:
+```bash
+sudo systemctl stop wazuh-dashboard wazuh-indexer filebeat
+sudo tail -F /var/ossec/logs/alerts/alerts.log
+```
+The dashboard is unavailable in this mode.
+
+---
+
 ## Windows Audit Policy Configuration
 
 Applied via auditpol on the HawkEye endpoint:
@@ -99,8 +111,11 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit" /
 auditpol /set /subcategory:"Logon" /success:enable /failure:enable
 auditpol /set /subcategory:"Logoff" /success:enable
 
-# Enable Account Management (Event IDs 4720, 4722, 4738, 4732)
+# Enable Account Management (Event IDs 4720, 4722, 4738)
 auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable
+
+# Group membership changes (Event ID 4732) are a separate subcategory
+auditpol /set /subcategory:"Security Group Management" /success:enable /failure:enable
 ```
 
 ---

@@ -7,9 +7,9 @@
 ![VMware](https://img.shields.io/badge/VMware-Workstation-607078?style=flat-square&logo=vmware)
 ![Amazon Linux](https://img.shields.io/badge/Amazon-Linux_2023-FF9900?style=flat-square&logo=amazon-aws)
 ![PowerShell](https://img.shields.io/badge/PowerShell-Attack_Simulation-5391FE?style=flat-square&logo=powershell)
-![Status](https://img.shields.io/badge/Status-Complete-brightgreen?style=flat-square)
+[![Rule tests](https://github.com/Eshaan49/SentinelX-SOC-Lab/actions/workflows/rules.yml/badge.svg)](https://github.com/Eshaan49/SentinelX-SOC-Lab/actions/workflows/rules.yml) ![Status](https://img.shields.io/badge/Status-Complete-brightgreen?style=flat-square)
 
-![Dashboard](01-dashboard-hawkeye-active.png)
+![Dashboard](screenshots/01-dashboard-hawkeye-active.png)
 
 ---
 
@@ -54,7 +54,7 @@ This project was built as a portfolio piece targeting **SOC Analyst internship r
 
 ### INC-001 — Brute Force Attack
 **MITRE:** T1110 (Brute Force) | **Tactic:** Credential Access | **Rule:** 60204 | **Level:** 10
-![Brute Force Alert](02-scenario1-brute-force-alert.png)
+![Brute Force Alert](screenshots/02-scenario1-brute-force-alert.png)
 
 Simulated 10 rapid failed login attempts using a PowerShell `net use` loop against a non-existent account. Wazuh's correlation engine detected the pattern and fired a high-severity alert distinguishing it from isolated failed logins.
 
@@ -64,24 +64,19 @@ Simulated 10 rapid failed login attempts using a PowerShell `net use` loop again
 
 ### INC-002 — Suspicious PowerShell Execution (Obfuscated)
 **MITRE:** T1059.001 + T1027 | **Tactic:** Execution + Defense Evasion | **Custom Rule:** 100002 | **Level:** 12
-![Detection Gap vs Custom Rule](05-scenario2-detection-gap.png)
-![Custom Rule Level 12](03-scenario2-custom-rule-level12.png)
+![Detection Gap vs Custom Rule](screenshots/05-scenario2-detection-gap.png)
+![Custom Rule Level 12](screenshots/03-scenario2-custom-rule-level12.png)
 
 Simulated a Base64-encoded PowerShell command using `-EncodedCommand -WindowStyle Hidden -NoProfile` flags — a classic living-off-the-land obfuscation technique. **Default Wazuh ruleset failed to flag this at meaningful severity** (buried as generic Level 3 process creation noise).
 
 **Detection gap identified → Custom rule authored and deployed:**
 
 ```xml
-<rule id="100002" level="12">
-  <if_sid>67027</if_sid>
-  <field name="win.eventdata.commandLine" type="pcre2">(?i)-(enc|encodedcommand)\b</field>
-  <description>Suspicious PowerShell: Base64-encoded/obfuscated command detected</description>
-  <mitre>
-    <id>T1059.001</id>
-    <id>T1027</id>
-  </mitre>
-</rule>
+<!-- Version 1: the rule that fired in INC-002 -->
+<field name="win.eventdata.commandLine" type="pcre2">(?i)-(enc|encodedcommand)\b</field>
 ```
+
+**Re-test, January 2027:** version 1 could be bypassed. PowerShell also accepts `-e`, `-ec` and any shortened form of the flag, and version 1 missed them. Version 2 covers every spelling, checks that the process is PowerShell, and requires a Base64-looking value. The patterns are tested on every push, and a live `-ec` attack [raised a level 12 alert in the lab](detection-rules/VALIDATION.md). See [`local_rules.xml`](detection-rules/local_rules.xml).
 
 Payload was manually decoded and confirmed as a reconnaissance command (`Get-Process | Out-File`). Custom rule verified firing at Level 12 with full MITRE context in Threat Hunting dashboard.
 
@@ -90,10 +85,14 @@ Payload was manually decoded and confirmed as a reconnaissance command (`Get-Pro
 ---
 
 ### INC-003 — Unauthorized User Account Creation & Privilege Escalation
-**MITRE:** T1136.001 + T1098 + T1078.003 | **Tactic:** Persistence + Privilege Escalation | **Rules:** 60109/60110 | **Level:** 8
-![Account Creation Alerts](04-scenario3-account-creation.png)
+**MITRE:** T1136.001 + T1098 + T1078.003 | **Tactic:** Persistence + Privilege Escalation | **Rules:** 60109/60110 (account creation) | **Level:** 8
+![Account Creation Alerts](screenshots/04-scenario3-account-creation.png)
 
-Simulated an attacker creating a deceptively-named backdoor local account (`svc_backup`) and immediately adding it to the local Administrators group — a textbook persistence technique. Wazuh's native ruleset detected both events automatically with MITRE T1098 pre-mapped and compliance frameworks (GDPR, HIPAA, PCI-DSS, NIST 800-53) auto-tagged.
+Simulated an attacker creating a deceptively-named backdoor local account (`svc_backup`) and immediately adding it to the local Administrators group — a textbook persistence technique. Wazuh's native ruleset detected the account creation automatically, with MITRE T1098 pre-mapped and compliance frameworks (GDPR, HIPAA, PCI-DSS, NIST 800-53) auto-tagged.
+
+**Re-test, January 2027:** the original evidence showed the account being created, but not that the second step, adding it to Administrators, was detected. The original search filtered on `targetUserName: svc_backup`, but that event (ID 4732) stores the group name, `Administrators`, in that field. I added rule 100003 to link the two steps and [repeated the attack](detection-rules/VALIDATION.md). Both steps were detected:
+
+![Live alerts from the January 2027 re-test](screenshots/06-retest-live-alerts.png)
 
 **Key skills:** Account-based attack detection, compliance framework awareness, native vs custom coverage assessment
 
@@ -104,8 +103,9 @@ Simulated an attacker creating a deceptively-named backdoor local account (`svc_
 | Incident | Attack Technique | MITRE | Default Coverage | Custom Rule | Severity |
 |----------|-----------------|-------|-----------------|-------------|----------|
 | INC-001 | Brute Force | T1110 | ✅ Adequate | Not needed | Level 10 |
-| INC-002 | Encoded PowerShell | T1059.001, T1027 | ❌ Gap (Level 3) | ✅ Rule 100002 authored | Level 12 |
-| INC-003 | Account Creation + Priv Esc | T1136.001, T1098 | ✅ Adequate | Not needed | Level 8 |
+| INC-002 | Encoded PowerShell | T1059.001, T1027 | ❌ Gap (Level 3) | ✅ Rule 100002 (v2 confirmed live) | Level 12 |
+| INC-003 | Account creation | T1136.001 | ✅ Adequate | Not needed | Level 8 |
+| INC-003 | Added to Administrators | T1098 | ✅ Adequate (Level 12) | ✅ Rule 100003 links both steps | Level 14 |
 
 ---
 
@@ -119,13 +119,13 @@ SentinelX-SOC-Lab/
 │   ├── INC-002-Suspicious-PowerShell-Report.docx
 │   └── INC-003-Account-Creation-Report.docx
 ├── detection-rules/
-│   └── local_rules.xml          # Custom rule 100002
-├── screenshots/
-│   ├── scenario-1/              # Brute force alert evidence
-│   ├── scenario-2/              # PowerShell detection + custom rule
-│   └── scenario-3/              # Account creation events
+│   ├── local_rules.xml          # Custom rules 100002 and 100003
+│   └── VALIDATION.md            # Lab test steps and results
+├── screenshots/                 # Alert evidence for each scenario
+├── tests/                       # Rule pattern tests, run on every push
 └── lab-setup/
-    └── infrastructure-notes.md  # Setup challenges & solutions
+    ├── infrastructure-notes.md  # Setup challenges & solutions
+    └── lab-setup-guide.md       # Full build walkthrough
 ```
 
 ---
@@ -173,7 +173,7 @@ Full professional incident reports are available in the `/incidents` folder, eac
 |--------|-------|-----------|
 | INC-001 | 4 | Correlation alert analysis, loopback source identification |
 | INC-002 | 6 | Detection gap + custom rule + payload decode — full detection engineering lifecycle |
-| INC-003 | 6 | Compliance auto-tagging, two-step attack chain, native vs custom coverage |
+| INC-003 | 6 | Two-step attack chain, evidence correction and live re-test |
 
 ---
 

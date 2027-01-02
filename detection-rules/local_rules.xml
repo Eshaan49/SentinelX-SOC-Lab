@@ -1,0 +1,61 @@
+<!-- SentinelX Custom Detection Rules -->
+<!-- Author: Eshaan | Project: SentinelX SOC Detection Lab -->
+<!-- Location on Wazuh server: /var/ossec/etc/rules/local_rules.xml -->
+
+<!--
+  Rule 100002: Encoded PowerShell (INC-002)
+
+  Gap: stock rule 67027 logs every process creation at level 3, so encoded
+  PowerShell is buried in noise.
+
+  Version 1 matched only "-enc" and "-encodedcommand". PowerShell also accepts
+  "-e", "-ec" and any shortened form of the full flag, so those got past it.
+  This version matches all of them, and requires:
+    - the process to be powershell.exe or pwsh.exe
+    - a Base64-looking value after the flag, to limit false positives
+
+  Known limits: a renamed powershell.exe, encoded text passed another way, and
+  Unicode dashes are not covered. Script block logging (Event ID 4104) is the
+  better source for those.
+
+  Needs: Event ID 4688 with command-line logging enabled.
+-->
+<group name="powershell,windows,sentinelx,">
+  <rule id="100002" level="12">
+    <if_sid>67027</if_sid>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)(?:powershell|pwsh)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(?:^|\s)[-/](?:ec|e(?:n(?:c(?:o(?:d(?:e(?:d(?:c(?:o(?:m(?:m(?:a(?:n(?:d)?)?)?)?)?)?)?)?)?)?)?)?)?)\s+\\?["']?[A-Za-z0-9+/]{8,}</field>
+    <description>Suspicious PowerShell execution: Base64-encoded command detected</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+    <group>powershell_obfuscation,</group>
+  </rule>
+</group>
+
+<!--
+  Rule 100003: New account made administrator (INC-003)
+
+  Fires when an account is added to the local Administrators group within two
+  minutes of an account being created or enabled on the same computer.
+
+    60109 = account created or enabled (Event ID 4720/4722)
+    60154 = Administrators group changed (Event ID 4732/4733)
+
+  Needs: "User Account Management" and "Security Group Management" auditing.
+-->
+<group name="windows,persistence,sentinelx,">
+  <rule id="100003" level="14" timeframe="120">
+    <if_sid>60154</if_sid>
+    <if_matched_sid>60109</if_matched_sid>
+    <same_field>win.system.computer</same_field>
+    <field name="win.system.eventID">^4732$</field>
+    <description>New account added to Administrators within 2 minutes of an account being created</description>
+    <mitre>
+      <id>T1136.001</id>
+      <id>T1098</id>
+    </mitre>
+    <group>account_changed,</group>
+  </rule>
+</group>

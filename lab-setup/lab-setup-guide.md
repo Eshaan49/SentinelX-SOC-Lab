@@ -270,8 +270,11 @@ auditpol /set /subcategory:"Logoff" /success:enable
 
 ```powershell
 # Event IDs 4720 (account created), 4722 (account enabled),
-# 4738 (account changed), 4732 (added to group)
+# 4738 (account changed)
 auditpol /set /subcategory:"User Account Management" /success:enable /failure:enable
+
+# Group membership changes (Event ID 4732) are a separate subcategory
+auditpol /set /subcategory:"Security Group Management" /success:enable /failure:enable
 ```
 
 ### Verify audit policy is active
@@ -280,7 +283,7 @@ auditpol /set /subcategory:"User Account Management" /success:enable /failure:en
 auditpol /get /category:*
 ```
 
-Look for "Process Creation", "Logon", and "User Account Management" showing Success and/or Failure enabled.
+Look for "Process Creation", "Logon", "User Account Management" and "Security Group Management" showing Success and/or Failure enabled.
 
 ---
 
@@ -509,7 +512,7 @@ Expand the event documents to confirm:
 - Creator: `lenovo` (ESHAAN domain)
 - Target account: `svc_backup`
 - Target SID: `S-1-5-21-2327742703-2673396736-1529539244-1025`
-- Both creation and group modification events captured
+- Creation and account-change events captured. The group change (4732) needs its own search, because `targetUserName` holds the group name: `rule.id: (60154 or 100003)`
 
 ### Containment
 
