@@ -512,7 +512,7 @@ Expand the event documents to confirm:
 - Creator: `lenovo` (ESHAAN domain)
 - Target account: `svc_backup`
 - Target SID: `S-1-5-21-2327742703-2673396736-1529539244-1025`
-- Both creation and group modification events captured
+- Creation and account-change events captured. The group change (4732) needs its own search, because `targetUserName` holds the group name: `rule.id: (60154 or 100003)`
 
 ### Containment
 

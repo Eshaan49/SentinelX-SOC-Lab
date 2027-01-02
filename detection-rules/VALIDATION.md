@@ -30,12 +30,16 @@ Search `rule.id: 100002`. Expected: one level 12 alert.
 ## Test 2: new account made administrator (rules 60154 and 100003)
 
 ```powershell
-$p = Read-Host "Temporary password" -AsSecureString
-New-LocalUser -Name "svc_backup" -Password $p
-Add-LocalGroupMember -Group "Administrators" -Member "svc_backup"
-# Clean up straight away
-Remove-LocalGroupMember -Group "Administrators" -Member "svc_backup"
-Remove-LocalUser -Name "svc_backup"
+# A random password, and the account is always removed at the end
+$p = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid()) -AsPlainText -Force
+New-LocalUser svc_backup -Password $p -ErrorAction Stop | Out-Null
+try {
+  Add-LocalGroupMember -SID S-1-5-32-544 -Member svc_backup
+  Start-Sleep 20
+} finally {
+  Remove-LocalGroupMember -SID S-1-5-32-544 -Member svc_backup
+  Remove-LocalUser svc_backup
+}
 ```
 
 Search `rule.id: (60154 or 100003)`. Do not filter on `targetUserName: svc_backup`: in a 4732
@@ -45,7 +49,17 @@ Expected: rule 100003 at level 14 for the addition, and rule 60154 at level 12 f
 
 ## Results
 
-| Test | Date | Result | Screenshot |
-|---|---|---|---|
-| 1. Short flag | Not run yet | | |
-| 2. New admin account | Not run yet | | |
+Both tests passed on January 2, 2027, with live events sent from the Windows 11 agent (HawkEye) to the Wazuh manager.
+
+| Time (UTC) | Rule | Level | Event ID | `targetUserName` | What happened |
+|---|---|---|---|---|---|
+| 09:21:39.194 | 100002 | 12 | 4688 | | `powershell.exe -NoProfile -ec ...` |
+| 09:23:58.472 | 60109 | 8 | 4720 | `svc_backup` | Account created |
+| 09:23:58.514 | 60109 | 8 | 4722 | `svc_backup` | Account enabled |
+| 09:23:58.594 | **100003** | **14** | 4732 | `Administrators` | Added to Administrators |
+| 09:24:19.065 | 60154 | 12 | 4733 | `Administrators` | Removed from Administrators |
+
+![Alerts as they fired](../screenshots/06-retest-live-alerts.png)
+![Alert details](../screenshots/07-retest-alert-details.png)
+
+The indexer and dashboard were switched off for this test because of limited memory and a slow disk. Alerts were read from the manager's own log, so the dashboard was not part of it.

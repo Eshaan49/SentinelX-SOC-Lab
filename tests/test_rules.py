@@ -1,7 +1,7 @@
 """Check the custom rules without a Wazuh server: valid XML, and the right matches.
 
-This tests the matching patterns only. Whether an alert really fires still has
-to be confirmed in the lab: see detection-rules/VALIDATION.md.
+This tests the matching patterns only. Whether an alert really fires is
+checked in the lab: see detection-rules/VALIDATION.md.
 """
 
 from pathlib import Path
@@ -39,6 +39,13 @@ def test_every_accepted_spelling_is_caught(flag):
 ])
 def test_normal_powershell_is_ignored(command):
     assert not encoded_rule_matches(command)
+
+
+def test_command_captured_in_the_live_lab_is_caught():
+    """The exact text Wazuh recorded on 2027-01-02, including its escaped quotes."""
+    command = (r'\"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ec '
+               "VwByAGkAdABlAC0ASABvAHMAdAAgACIAbABhAGIAIAB0AGUAcwB0ACIA")
+    assert encoded_rule_matches(command)
 
 
 def test_other_programs_are_ignored():

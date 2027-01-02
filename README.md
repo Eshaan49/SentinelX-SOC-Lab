@@ -76,7 +76,7 @@ Simulated a Base64-encoded PowerShell command using `-EncodedCommand -WindowStyl
 <field name="win.eventdata.commandLine" type="pcre2">(?i)-(enc|encodedcommand)\b</field>
 ```
 
-**Review, December 2026:** version 1 could be bypassed. PowerShell also accepts `-e`, `-ec` and any shortened form of the flag, and version 1 missed them. Version 2 covers every spelling, checks that the process is PowerShell, and requires a Base64-looking value. The patterns are tested on every push; the live alert is [still to be confirmed in the lab](detection-rules/VALIDATION.md). See [`local_rules.xml`](detection-rules/local_rules.xml).
+**Re-test, January 2027:** version 1 could be bypassed. PowerShell also accepts `-e`, `-ec` and any shortened form of the flag, and version 1 missed them. Version 2 covers every spelling, checks that the process is PowerShell, and requires a Base64-looking value. The patterns are tested on every push, and a live `-ec` attack [raised a level 12 alert in the lab](detection-rules/VALIDATION.md). See [`local_rules.xml`](detection-rules/local_rules.xml).
 
 Payload was manually decoded and confirmed as a reconnaissance command (`Get-Process | Out-File`). Custom rule verified firing at Level 12 with full MITRE context in Threat Hunting dashboard.
 
@@ -90,7 +90,9 @@ Payload was manually decoded and confirmed as a reconnaissance command (`Get-Pro
 
 Simulated an attacker creating a deceptively-named backdoor local account (`svc_backup`) and immediately adding it to the local Administrators group — a textbook persistence technique. Wazuh's native ruleset detected the account creation automatically, with MITRE T1098 pre-mapped and compliance frameworks (GDPR, HIPAA, PCI-DSS, NIST 800-53) auto-tagged.
 
-**Review, December 2026:** the original evidence does not prove the second step, adding the account to Administrators, was detected. Rules 60109 and 60110 cover the account being created and changed. The group change is Event ID 4732, which stock rule 60154 raises at level 12. The original search filtered on `targetUserName: svc_backup`, but in a 4732 event that field holds the group name, so the search would have missed it. A [re-test](detection-rules/VALIDATION.md) and a new correlation rule (100003) are in place to settle this.
+**Re-test, January 2027:** the original evidence showed the account being created, but not that the second step, adding it to Administrators, was detected. The original search filtered on `targetUserName: svc_backup`, but that event (ID 4732) stores the group name, `Administrators`, in that field. I added rule 100003 to link the two steps and [repeated the attack](detection-rules/VALIDATION.md). Both steps were detected:
+
+![Live alerts from the January 2027 re-test](screenshots/06-retest-live-alerts.png)
 
 **Key skills:** Account-based attack detection, compliance framework awareness, native vs custom coverage assessment
 
@@ -101,9 +103,9 @@ Simulated an attacker creating a deceptively-named backdoor local account (`svc_
 | Incident | Attack Technique | MITRE | Default Coverage | Custom Rule | Severity |
 |----------|-----------------|-------|-----------------|-------------|----------|
 | INC-001 | Brute Force | T1110 | ✅ Adequate | Not needed | Level 10 |
-| INC-002 | Encoded PowerShell | T1059.001, T1027 | ❌ Gap (Level 3) | ✅ Rule 100002 (v1 confirmed, v2 awaiting lab test) | Level 12 |
+| INC-002 | Encoded PowerShell | T1059.001, T1027 | ❌ Gap (Level 3) | ✅ Rule 100002 (v2 confirmed live) | Level 12 |
 | INC-003 | Account creation | T1136.001 | ✅ Adequate | Not needed | Level 8 |
-| INC-003 | Added to Administrators | T1098 | ⏳ Being re-tested | Rule 100003 (awaiting lab test) | Level 12 / 14 expected |
+| INC-003 | Added to Administrators | T1098 | ✅ Adequate (Level 12) | ✅ Rule 100003 links both steps | Level 14 |
 
 ---
 
@@ -171,7 +173,7 @@ Full professional incident reports are available in the `/incidents` folder, eac
 |--------|-------|-----------|
 | INC-001 | 4 | Correlation alert analysis, loopback source identification |
 | INC-002 | 6 | Detection gap + custom rule + payload decode — full detection engineering lifecycle |
-| INC-003 | 6 | Compliance auto-tagging, two-step attack chain, native vs custom coverage |
+| INC-003 | 6 | Two-step attack chain, evidence correction and live re-test |
 
 ---
 
